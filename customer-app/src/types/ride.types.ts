@@ -84,17 +84,29 @@ export type RideReceipt = {
   gstNumber?: string;
 };
 
+export type RiderToDriverTag =
+  | 'POLITE'
+  | 'CLEAN_CAR'
+  | 'SAFE_DRIVING'
+  | 'GOOD_NAVIGATION'
+  | 'ON_TIME'
+  | 'RUDE'
+  | 'UNSAFE_DRIVING'
+  | 'DIRTY_CAR'
+  | 'LONG_ROUTE';
+
 export type RideRatingInput = {
   stars: number;
   comment?: string;
-  tags?: string[];
+  tags?: (RiderToDriverTag | string)[];
+  tipPaise?: number;
 };
 
 export type RatingView = {
-  id: string;
-  rideId: string;
+  id?: string;
+  rideId?: string;
   stars: number;
-  comment?: string;
+  comment?: string | null;
   tags?: string[];
-  createdAt: string;
+  createdAt: string | Date;
 };

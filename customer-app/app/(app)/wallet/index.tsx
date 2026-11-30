@@ -115,9 +115,9 @@ export default function WalletScreen() {
         await PaymentService.completeDevPayment(res.paymentId);
       } catch {
         await PaymentService.verifyPayment({
+          orderId: res.orderId || res.checkout?.orderId || `order_${res.paymentId}`,
           paymentId: res.paymentId,
-          providerPaymentId: `mock_${paymentMethod.toLowerCase()}_${Date.now()}`,
-          providerSignature: `mock_sig_${Date.now()}`,
+          signature: `mock_sig_${Date.now()}`,
         });
       }
 

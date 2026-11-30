@@ -2,6 +2,7 @@ import { apiRequest } from './api';
 import { AppStorage } from './storage';
 import type {
   CustomerBalance,
+  CustomerCashConfirmResult,
   EnrichedWalletView,
   FailedPaymentRecord,
   PaymentDetails,
@@ -108,16 +109,39 @@ export const PaymentService = {
     });
   },
 
-  /** Verify payment signature or confirmation */
+  /** Verify payment signature or confirmation with backend */
   async verifyPayment(input: VerifyPaymentInput): Promise<PaymentDetails> {
+    const orderId = input.orderId || input.razorpayOrderId || '';
+    const paymentId = input.paymentId || input.razorpayPaymentId || input.providerPaymentId || '';
+    const signature = input.signature || input.razorpaySignature || input.providerSignature || '';
+
     return await apiRequest<PaymentDetails>('payments/verify', {
       method: 'POST',
       body: {
-        paymentId: input.paymentId,
-        providerPaymentId: input.providerPaymentId || input.razorpayPaymentId || '',
-        providerSignature: input.providerSignature || input.razorpaySignature || '',
+        orderId,
+        paymentId,
+        signature,
       },
     });
+  },
+
+  /** Get payment status & details by paymentId */
+  async getPayment(paymentId: string): Promise<PaymentDetails> {
+    return await apiRequest<PaymentDetails>(`payments/${paymentId}`);
+  },
+
+  /** Confirm cash handed to the driver for a completed ride (M16) */
+  async confirmCustomerCash(
+    rideId: string,
+    amountPaise: number,
+  ): Promise<CustomerCashConfirmResult> {
+    return await apiRequest<CustomerCashConfirmResult>(
+      `rides/${rideId}/cash-collection/customer-confirm`,
+      {
+        method: 'POST',
+        body: { amountPaise },
+      },
+    );
   },
 
   /** Settle/Pay an outstanding due item (supports Razorpay or dev auto-complete) */
@@ -133,9 +157,9 @@ export const PaymentService = {
       return await this.completeDevPayment(order.paymentId);
     } catch {
       return await this.verifyPayment({
+        orderId: order.orderId || order.checkout?.orderId || `order_${order.paymentId}`,
         paymentId: order.paymentId,
-        providerPaymentId: `pay_prov_${Date.now()}`,
-        providerSignature: `sig_${Date.now()}`,
+        signature: `sig_${Date.now()}`,
       });
     }
   },

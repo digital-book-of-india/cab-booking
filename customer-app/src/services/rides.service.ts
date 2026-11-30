@@ -47,6 +47,29 @@ export const RidesService = {
     }
   },
 
+  /** Add a tip for the driver of a completed ride (M20) */
+  async tipRide(
+    rideId: string,
+    amountPaise: number,
+    source: 'ONLINE' | 'WALLET' = 'ONLINE',
+  ): Promise<any> {
+    const idempotencyKey = `tip_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    return apiRequest(`rides/${rideId}/tip`, {
+      method: 'POST',
+      headers: { 'idempotency-key': idempotencyKey },
+      body: { amountPaise, source },
+    });
+  },
+
+  /** Get tip information for a ride */
+  async getRideTip(rideId: string): Promise<any> {
+    try {
+      return await apiRequest(`rides/${rideId}/tip`);
+    } catch {
+      return null;
+    }
+  },
+
   /** Get the pickup OTP for an ongoing ride */
   async getPickupOtp(rideId: string): Promise<{ otp: string }> {
     return apiRequest<{ otp: string }>(`rides/${rideId}/pickup-otp`);

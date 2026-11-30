@@ -74,7 +74,9 @@ export type StartPaymentResponse = {
 };
 
 export type VerifyPaymentInput = {
+  orderId?: string;
   paymentId: string;
+  signature?: string;
   providerPaymentId?: string;
   providerSignature?: string;
   razorpayPaymentId?: string;
@@ -156,3 +158,16 @@ export interface WalletRewardItem {
   expiresAt?: string;
   terms?: string[];
 }
+
+export type CustomerCashConfirmInput = {
+  amountPaise: number;
+};
+
+export type CustomerCashConfirmResult = {
+  rideId: string;
+  bookingId: string;
+  farePaise: number;
+  confirmedPaise: number;
+  matchesFare: boolean;
+  driverRecordedCash: boolean;
+};

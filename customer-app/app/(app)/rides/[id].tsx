@@ -15,6 +15,11 @@ import { AppButton } from '../../../src/components/common/AppButton';
 import { Badge } from '../../../src/components/common/Badge';
 import { Header } from '../../../src/components/common/Header';
 import { RatingModal } from '../../../src/components/ratings/RatingModal';
+import {
+  CashCollectionConfirmModal,
+  FareBreakdownModal,
+  RazorpayCheckoutModal,
+} from '../../../src/components/payment';
 import { COLORS } from '../../../src/constants/colors';
 import { APP_CONFIG } from '../../../src/constants/config';
 import { RidesService } from '../../../src/services/rides.service';
@@ -31,6 +36,11 @@ export default function RideDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [ratingModalVisible, setRatingModalVisible] = useState(false);
   const [ratingSubmitting, setRatingSubmitting] = useState(false);
+  const [fareModalVisible, setFareModalVisible] = useState(false);
+  const [cashConfirmVisible, setCashConfirmVisible] = useState(false);
+  const [razorpayModalVisible, setRazorpayModalVisible] = useState(false);
+  const [customerCashConfirmed, setCustomerCashConfirmed] = useState(false);
+  const [confirmedCashPaise, setConfirmedCashPaise] = useState<number | undefined>(undefined);
 
   const loadRide = useCallback(async () => {
     if (!rideId) return;
@@ -43,6 +53,11 @@ export default function RideDetailScreen() {
 
       if (rideData.status === 'fulfilled') {
         setRide(rideData.value);
+        const cashConfirmation = (rideData.value as any).customerCashConfirmation;
+        if (cashConfirmation) {
+          setCustomerCashConfirmed(true);
+          setConfirmedCashPaise(cashConfirmation.amountPaise);
+        }
       }
       if (ratingData.status === 'fulfilled') {
         setRating(ratingData.value);
@@ -62,8 +77,19 @@ export default function RideDetailScreen() {
     if (!rideId) return;
     setRatingSubmitting(true);
     try {
-      const res = await RidesService.rateRide(rideId, input);
+      const res = await RidesService.rateRide(rideId, {
+        stars: input.stars,
+        comment: input.comment,
+        tags: input.tags,
+      });
       setRating(res);
+      if (input.tipPaise && input.tipPaise > 0) {
+        try {
+          await RidesService.tipRide(rideId, input.tipPaise);
+        } catch {
+          // tip is optional
+        }
+      }
       Alert.alert('Thank You!', 'Your rating has been recorded.');
     } catch (err) {
       Alert.alert('Rating Error', err instanceof Error ? err.message : 'Failed to submit rating');
@@ -222,9 +248,19 @@ export default function RideDetailScreen() {
           </View>
         )}
 
-        {/* Fare Breakdown Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Fare Breakdown</Text>
+        {/* Fare Breakdown Card (Tappable for full sheet) */}
+        <TouchableOpacity
+          style={styles.card}
+          onPress={() => setFareModalVisible(true)}
+          activeOpacity={0.8}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <Text style={styles.cardTitle}>Fare Breakdown</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={{ fontSize: 12, color: COLORS.primary, fontWeight: '600' }}>View Details</Text>
+              <Ionicons name="chevron-forward" size={14} color={COLORS.primary} />
+            </View>
+          </View>
 
           <View style={styles.breakdownRow}>
             <Text style={styles.breakdownLabel}>Base Fare</Text>
@@ -276,24 +312,87 @@ export default function RideDetailScreen() {
               {(breakdown.totalFarePaise / 100).toFixed(2)}
             </Text>
           </View>
-        </View>
+        </TouchableOpacity>
+
+        {/* Cash Confirmation Card (M16) */}
+        {isCompleted && (ride.paymentMethod || '').toUpperCase().includes('CASH') && (
+          <View style={[styles.card, { borderColor: customerCashConfirmed ? '#A7F3D0' : '#FDE68A', backgroundColor: customerCashConfirmed ? '#F0FDF4' : '#FFFDF5' }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Ionicons
+                name={customerCashConfirmed ? 'checkmark-circle' : 'cash-outline'}
+                size={28}
+                color={customerCashConfirmed ? '#047857' : '#D97706'}
+              />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.text }}>
+                  {customerCashConfirmed ? 'Cash Payment Acknowledged' : 'Cash Paid to Driver?'}
+                </Text>
+                <Text style={{ fontSize: 12, color: COLORS.textSecondary, marginTop: 2 }}>
+                  {customerCashConfirmed
+                    ? `Confirmed ${APP_CONFIG.currencySymbol}${((confirmedCashPaise ?? breakdown.totalFarePaise) / 100).toFixed(2)} paid to driver`
+                    : `Please acknowledge handing over ${APP_CONFIG.currencySymbol}${(breakdown.totalFarePaise / 100).toFixed(2)} to driver`}
+                </Text>
+              </View>
+              {!customerCashConfirmed && (
+                <TouchableOpacity
+                  onPress={() => setCashConfirmVisible(true)}
+                  style={{
+                    backgroundColor: '#047857',
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Confirm</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
 
         {/* Rating Summary (if already rated) */}
         {rating && (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Your Review</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 6 }}>
-              {[1, 2, 3, 4, 5].map((s) => (
-                <Ionicons
-                  key={s}
-                  name={s <= rating.stars ? 'star' : 'star-outline'}
-                  size={20}
-                  color={s <= rating.stars ? '#F59E0B' : COLORS.disabled}
-                />
-              ))}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <Text style={styles.cardTitle}>Your Review</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <Ionicons
+                    key={s}
+                    name={s <= rating.stars ? 'star' : 'star-outline'}
+                    size={18}
+                    color={s <= rating.stars ? '#F59E0B' : COLORS.disabled}
+                  />
+                ))}
+              </View>
             </View>
+
+            {rating.tags && rating.tags.length > 0 && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                {rating.tags.map((t) => (
+                  <View
+                    key={t}
+                    style={{
+                      backgroundColor: '#EFF6FF',
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: '#DBEAFE',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, color: COLORS.primary, fontWeight: '600' }}>
+                      {t.replace(/_/g, ' ')}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
             {rating.comment ? (
-              <Text style={{ color: COLORS.text, fontSize: 14 }}>"{rating.comment}"</Text>
+              <Text style={{ color: COLORS.text, fontSize: 13, fontStyle: 'italic', lineHeight: 18 }}>
+                "{rating.comment}"
+              </Text>
             ) : null}
           </View>
         )}
@@ -356,8 +455,74 @@ export default function RideDetailScreen() {
       <RatingModal
         visible={ratingModalVisible}
         onClose={() => setRatingModalVisible(false)}
+        driverName={ride.driver?.name}
+        vehicleInfo={
+          ride.driver?.vehicle
+            ? `${ride.driver.vehicle.color} ${ride.driver.vehicle.make} ${ride.driver.vehicle.model} • ${ride.driver.vehicle.plateNumber}`
+            : undefined
+        }
+        driverRating={ride.driver?.rating}
         onSubmit={handleRateSubmit}
         isLoading={ratingSubmitting}
+      />
+
+      <FareBreakdownModal
+        visible={fareModalVisible}
+        onClose={() => setFareModalVisible(false)}
+        breakdown={breakdown}
+        paymentMethod={ride.paymentMethod || 'CASH'}
+        paymentStatus={ride.paymentStatus || 'PAID'}
+        rideId={ride.rideId || ride.id || ''}
+        bookingId={ride.bookingId}
+        driverName={ride.driver?.name}
+        customerCashConfirmed={customerCashConfirmed}
+        confirmedCashPaise={confirmedCashPaise}
+        onOpenCashConfirm={() => {
+          setFareModalVisible(false);
+          setCashConfirmVisible(true);
+        }}
+        onPayOnline={() => {
+          setFareModalVisible(false);
+          setRazorpayModalVisible(true);
+        }}
+        onViewReceipt={() => {
+          setFareModalVisible(false);
+          router.push({
+            pathname: '/(app)/rides/receipt/[id]',
+            params: { id: ride.rideId || ride.id || ride.bookingId || '' },
+          });
+        }}
+      />
+
+      <RazorpayCheckoutModal
+        visible={razorpayModalVisible}
+        onClose={() => setRazorpayModalVisible(false)}
+        amountPaise={breakdown?.totalFarePaise ?? 0}
+        bookingId={ride?.bookingId}
+        description={`Fare for Ride #${(ride?.rideId || ride?.id || '').slice(-6)}`}
+        onSuccess={() => {
+          setRazorpayModalVisible(false);
+          loadRide();
+        }}
+      />
+
+      <CashCollectionConfirmModal
+        visible={cashConfirmVisible}
+        onClose={() => setCashConfirmVisible(false)}
+        rideId={ride.rideId || ride.id || ''}
+        bookingId={ride.bookingId}
+        farePaise={breakdown?.totalFarePaise ?? 0}
+        driverName={ride.driver?.name}
+        vehicleInfo={
+          ride.driver?.vehicle
+            ? `${ride.driver.vehicle.color} ${ride.driver.vehicle.make} ${ride.driver.vehicle.model}`
+            : undefined
+        }
+        onConfirmed={(result) => {
+          setCustomerCashConfirmed(true);
+          setConfirmedCashPaise(result.confirmedPaise);
+          loadRide();
+        }}
       />
     </SafeAreaView>
   );

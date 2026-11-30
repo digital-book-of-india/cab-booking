@@ -95,4 +95,8 @@ export const styles = StyleSheet.create({
     marginTop: SPACING.lg,
     lineHeight: 18,
   },
+  actionRow: {
+    marginTop: SPACING.xl,
+    gap: SPACING.sm,
+  },
 });

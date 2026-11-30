@@ -3,11 +3,13 @@ import {
   ActivityIndicator,
   Alert,
   ScrollView,
+  Share,
   Text,
   View,
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppButton } from '../../../../src/components/common/AppButton';
 import { Header } from '../../../../src/components/common/Header';
 import { COLORS } from '../../../../src/constants/colors';
 import { APP_CONFIG } from '../../../../src/constants/config';
@@ -159,6 +161,30 @@ export default function RideReceiptScreen() {
           <Text style={styles.footerNote}>
             Thank you for riding with us! This is a computer-generated tax receipt.
           </Text>
+
+          <View style={styles.actionRow}>
+            <AppButton
+              title="Share Receipt"
+              variant="outline"
+              onPress={async () => {
+                if (!receipt) return;
+                try {
+                  const shareMsg = `${APP_CONFIG.appName} Tax Invoice Receipt #${receipt.receiptNumber}\n` +
+                    `Date: ${formattedDate}\n` +
+                    `Pickup: ${receipt.pickupAddress}\n` +
+                    `Drop: ${receipt.dropoffAddress}\n` +
+                    `Driver: ${receipt.driverName} (${receipt.vehicleDetails})\n` +
+                    `Total Paid: ₹${(breakdown.totalFarePaise / 100).toFixed(2)}`;
+                  await Share.share({
+                    message: shareMsg,
+                    title: `Receipt #${receipt.receiptNumber}`,
+                  });
+                } catch {
+                  // ignore
+                }
+              }}
+            />
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>

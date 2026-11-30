@@ -11,6 +11,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .next/
+.expo/
 
 # local load-test output
 backend/load-results.json

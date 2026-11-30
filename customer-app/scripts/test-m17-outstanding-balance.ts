@@ -9,7 +9,7 @@ async function runTest() {
   console.log(`\n🚀 Starting Developer 3 - M17 Customer Outstanding Balance Test against ${BASE_URL}\n`);
 
   // Step 1: Request & Verify OTP
-  const testPhone = '+919876543210';
+  const testPhone = '+919876543217';
   console.log(`1. Authenticating ${testPhone}...`);
   const otpReqRes = await fetch(`${BASE_URL}/auth/otp/request`, {
     method: 'POST',
