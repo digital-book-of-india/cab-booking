@@ -5,6 +5,7 @@ import {
   Pressable,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,7 +29,19 @@ export default function LoginScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const { requestOtp } = useAuth();
+  const { requestOtp, loginDemoUser } = useAuth();
+
+  const handleQuickDemo = async () => {
+    try {
+      setLoading(true);
+      await loginDemoUser("+919876543210");
+      router.replace('/(app)');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Demo login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleCountrySelect = (country: Country) => {
     setCountryCode(country.cca2);
@@ -184,6 +197,24 @@ export default function LoginScreen() {
             loading={loading}
             disabled={isButtonDisabled}
           />
+
+          <TouchableOpacity
+            style={{
+              marginTop: 12,
+              paddingVertical: 12,
+              alignItems: 'center',
+              backgroundColor: '#EFF6FF',
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: '#BFDBFE',
+            }}
+            onPress={handleQuickDemo}
+            activeOpacity={0.8}
+          >
+            <Text style={{ fontSize: 14, fontWeight: '700', color: COLORS.primary }}>
+              ⚡ Quick Demo Login (Skip OTP)
+            </Text>
+          </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

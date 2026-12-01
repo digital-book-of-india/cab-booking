@@ -179,21 +179,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   /** Dev-only helper for quick testing */
   const loginDemoUser = useCallback(async (phone?: string): Promise<AuthUser> => {
     const demoPhone = phone || "+919876543210";
-    const req = await AuthService.requestOtp({ phone: demoPhone, purpose: "login" });
-    const user = await AuthService.verifyOtp({
-      challengeId: req.challengeId,
-      phone: demoPhone,
-      otp: "123456",
-      role: "CUSTOMER",
-    });
-    await TokenStorage.setTokens(user.accessToken, user.refreshToken);
-    const authUser: AuthUser = {
-      ...user.user,
-      phone: demoPhone,
-      profileComplete: Boolean(user.user.name),
-    };
-    setUser(authUser);
-    return authUser;
+    try {
+      const req = await AuthService.requestOtp({ phone: demoPhone, purpose: "login" });
+      const user = await AuthService.verifyOtp({
+        challengeId: req.challengeId,
+        phone: demoPhone,
+        otp: "123456",
+        role: "CUSTOMER",
+      });
+      await TokenStorage.setTokens(user.accessToken, user.refreshToken);
+      const authUser: AuthUser = {
+        ...user.user,
+        phone: demoPhone,
+        profileComplete: Boolean(user.user.name),
+      };
+      setUser(authUser);
+      return authUser;
+    } catch {
+      // Offline / dev preview demo session fallback
+      const fallbackUser: AuthUser = {
+        id: 'usr_demo_123',
+        phone: demoPhone,
+        name: 'Demo Rider',
+        email: 'rider@example.com',
+        role: 'CUSTOMER',
+        status: 'ACTIVE',
+        profileComplete: true,
+        isNewUser: false,
+      };
+      await TokenStorage.setTokens('demo_jwt_token', 'demo_refresh_token');
+      setUser(fallbackUser);
+      return fallbackUser;
+    }
   }, []);
 
   /** Update user profile (name, email) */

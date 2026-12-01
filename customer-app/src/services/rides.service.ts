@@ -6,6 +6,39 @@ import type {
   RideRatingInput,
   RideReceipt,
 } from '../types/ride.types';
+import type { DriverLocationUpdate } from '../types/rideState.types';
+
+export interface BookingDetails {
+  id: string;
+  publicId?: string;
+  status: string;
+  rideId?: string;
+  quoteId?: string;
+  pickup: {
+    label: string;
+    lat: number;
+    lng: number;
+  };
+  drop: {
+    label: string;
+    lat: number;
+    lng: number;
+  };
+  categoryId: string;
+  estimatedFarePaise: number;
+  currency: string;
+  assignedDriverId?: string;
+  createdAt: string;
+}
+
+export interface BookingEvent {
+  id: string;
+  bookingId: string;
+  type: string;
+  status: string;
+  createdAt: string;
+  meta?: Record<string, unknown>;
+}
 
 export const RidesService = {
   /** Fetch the customer's ride history */
@@ -23,6 +56,11 @@ export const RidesService = {
   /** Get detailed information about a specific ride */
   async getRide(rideId: string): Promise<RideDetails> {
     return apiRequest<RideDetails>(`rides/${rideId}`);
+  },
+
+  /** Read current location and ETA for an active ride (REST fallback when socket is disconnected) */
+  async getRideTracking(rideId: string): Promise<DriverLocationUpdate> {
+    return apiRequest<DriverLocationUpdate>(`rides/${rideId}/track`);
   },
 
   /** Get an official receipt for a completed ride */
@@ -59,16 +97,28 @@ export const RidesService = {
     });
   },
 
-  /** Get preview of cancellation fee/policy before cancelling */
-  async getCancelPreview(bookingId: string): Promise<{ feePaise: number; reasonRequired: boolean }> {
-    return apiRequest<{ feePaise: number; reasonRequired: boolean }>(`bookings/${bookingId}/cancel-preview`);
+  /** Fetch booking details by booking ID */
+  async getBooking(bookingId: string): Promise<BookingDetails> {
+    return apiRequest<BookingDetails>(`bookings/${bookingId}`);
   },
 
-  /** Cancel a booking / ride */
-  async cancelBooking(bookingId: string, reason?: string): Promise<{ cancelled: boolean }> {
-    return apiRequest<{ cancelled: boolean }>(`bookings/${bookingId}/cancel`, {
+  /** Fetch timeline events for a booking */
+  async getBookingEvents(bookingId: string): Promise<BookingEvent[]> {
+    return apiRequest<BookingEvent[]>(`bookings/${bookingId}/events`);
+  },
+
+  /** Cancel an active booking with reason code */
+  async cancelBooking(bookingId: string, reason: string): Promise<{ cancelled: boolean; cancellationFeePaise?: number }> {
+    return apiRequest<{ cancelled: boolean; cancellationFeePaise?: number }>(`bookings/${bookingId}/cancel`, {
       method: 'POST',
       body: { reason },
+    });
+  },
+
+  /** Retry dispatching for a booking if no driver was found */
+  async retryDispatch(bookingId: string): Promise<{ retried: boolean; bookingId: string }> {
+    return apiRequest<{ retried: boolean; bookingId: string }>(`bookings/${bookingId}/dispatch/retry`, {
+      method: 'POST',
     });
   },
 };

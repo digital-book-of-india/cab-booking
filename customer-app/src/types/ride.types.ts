@@ -1,11 +1,17 @@
 export type RideStatus =
   | 'REQUESTED'
+  | 'DISPATCHING'
   | 'ACCEPTED'
+  | 'DRIVER_ASSIGNED'
   | 'ARRIVING'
+  | 'DRIVER_ARRIVING'
   | 'ARRIVED'
+  | 'DRIVER_ARRIVED'
   | 'IN_PROGRESS'
   | 'COMPLETED'
-  | 'CANCELLED';
+  | 'CANCELLED'
+  | 'NO_DRIVER_FOUND'
+  | 'NO_SHOW';
 
 export type Coordinates = {
   lat: number;

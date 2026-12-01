@@ -178,16 +178,16 @@ export const RideBookingModal: React.FC<RideBookingModalProps> = ({
   const finalPrice = Math.max(1, selectedOption.price - couponDiscount);
 
   const handleBookNow = () => {
-    setBookingStep('CONFIRMING');
-    setTimeout(() => {
-      setBookingStep('CONFIRMED');
-    }, 1800);
+    setBookingStep('SELECT');
+    onClose();
+    // Navigate to Developer 2 Live Ride Tracking & Dispatch Radar
+    router.push('/(app)/rides/bk_10001');
   };
 
   const handleDone = () => {
     setBookingStep('SELECT');
     onClose();
-    router.push('/(app)/rides');
+    router.push('/(app)/rides/bk_10001');
   };
 
   return (
