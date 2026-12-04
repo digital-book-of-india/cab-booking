@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -10,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ActiveBookingBanner } from "../../src/components/home/ActiveBookingBanner";
 import { HomeMap } from "../../src/components/home/HomeMap";
 import { PinAdjusterModal } from "../../src/components/home/PinAdjusterModal";
 import { RideBookingModal } from "../../src/components/home/RideBookingModal";
@@ -22,8 +23,13 @@ import {
   useZoneStatus,
   type ZoneStatusState,
 } from "../../src/hooks/useZoneStatus";
+import {
+  ACTIVE_BOOKING_STATUSES,
+  BookingService,
+} from "../../src/services/booking.service";
 import { PaymentService } from "../../src/services/payment.service";
 import { styles } from "../../src/styles/home.styles";
+import type { BookingView } from "../../src/types/booking.types";
 import type {
   LocationPoint,
   TripMode,
@@ -95,6 +101,7 @@ export default function HomeScreen() {
   const zone = useZoneStatus();
   const [wallet, setWallet] = useState<WalletView | null>(null);
   const [balance, setBalance] = useState<CustomerBalance | null>(null);
+  const [activeBooking, setActiveBooking] = useState<BookingView | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   // Booking Modal State
@@ -109,9 +116,10 @@ export default function HomeScreen() {
 
   const loadData = useCallback(async () => {
     try {
-      const [walletData, balanceData] = await Promise.allSettled([
+      const [walletData, balanceData, bookingsData] = await Promise.allSettled([
         PaymentService.getWallet(5),
         PaymentService.getBalance(),
+        BookingService.listBookings({ page: 1, limit: 5 }),
       ]);
 
       if (walletData.status === "fulfilled") {
@@ -120,20 +128,26 @@ export default function HomeScreen() {
       if (balanceData.status === "fulfilled") {
         setBalance(balanceData.value);
       }
+      if (bookingsData.status === "fulfilled") {
+        const ongoing = bookingsData.value.items.find((b) =>
+          ACTIVE_BOOKING_STATUSES.includes(b.status),
+        );
+        const upcoming = bookingsData.value.items.find(
+          (b) => b.status === "SCHEDULED",
+        );
+        setActiveBooking(ongoing ?? upcoming ?? null);
+      }
     } catch {
       // ignore
     }
   }, []);
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  // Re-check unread notifications whenever the home screen comes into focus
+  // Re-check unread notifications and active booking whenever the home screen comes into focus
   useFocusEffect(
     useCallback(() => {
       refreshUnreadCount();
-    }, [refreshUnreadCount]),
+      loadData();
+    }, [refreshUnreadCount, loadData]),
   );
 
   const onRefresh = async () => {
@@ -293,6 +307,19 @@ export default function HomeScreen() {
 
         {/* 3. Zone Serviceability / Location Status Banner */}
         <ZoneStatusBanner zone={zone} />
+
+        {/* 3b. Ongoing or Upcoming Scheduled Booking Banner */}
+        {activeBooking ? (
+          <ActiveBookingBanner
+            booking={activeBooking}
+            onPress={(bookingId) =>
+              router.push({
+                pathname: "/(app)/rides/[id]",
+                params: { id: bookingId },
+              })
+            }
+          />
+        ) : null}
 
         {/* 4. Outstanding Dues Banner (Only displays if customer has dues) */}
         {outstandingPaise > 0 && (

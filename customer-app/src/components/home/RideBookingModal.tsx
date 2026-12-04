@@ -19,7 +19,9 @@ import type {
   TripMode,
 } from '../../types/location.types';
 import type { Coordinates } from '../../types/ride.types';
+import { CancelBookingModal } from '../bookings/CancelBookingModal';
 import { BookingConfirmView } from './BookingConfirmView';
+import { BookingOptionsCard } from './BookingOptionsCard';
 import { CabCategoryList } from './CabCategoryList';
 import { FareEstimateSheet } from './FareEstimateSheet';
 import { HomeMap } from './HomeMap';
@@ -108,7 +110,15 @@ const RideBookingContent: React.FC<RideBookingModalProps> = ({
 
   const modalTitle =
     sheet.bookingStep === 'CONFIRMED'
-      ? 'Ride Confirmed!'
+      ? sheet.activeBooking?.status === 'SCHEDULED'
+        ? 'Ride Scheduled!'
+        : sheet.activeBooking?.status === 'NO_DRIVER_FOUND'
+        ? 'No Drivers Found'
+        : sheet.activeBooking?.status === 'CANCELLED'
+        ? 'Booking Cancelled'
+        : 'Booking Status'
+      : sheet.bookingStep === 'CONFIRMING'
+      ? 'Confirming Ride'
       : sheet.tripMode === 'RENTAL'
       ? 'Hourly Rentals'
       : sheet.tripMode === 'OUTSTATION'
@@ -141,7 +151,14 @@ const RideBookingContent: React.FC<RideBookingModalProps> = ({
           </View>
 
           {sheet.bookingStep !== 'SELECT' ? (
-            <BookingConfirmView step={sheet.bookingStep} onDone={sheet.finishBooking} />
+            <BookingConfirmView
+              step={sheet.bookingStep}
+              booking={sheet.activeBooking}
+              pickupOtp={sheet.pickupOtp}
+              onViewDetails={sheet.finishBooking}
+              onCancelBooking={() => sheet.setCancelModalVisible(true)}
+              onRetryBooking={sheet.retryBooking}
+            />
           ) : (
             <ScrollView showsVerticalScrollIndicator={false}>
               <View style={styles.modeTabsRow}>
@@ -439,6 +456,15 @@ const RideBookingContent: React.FC<RideBookingModalProps> = ({
                 onClearCoupon={sheet.clearCoupon}
               />
 
+              <BookingOptionsCard
+                notes={sheet.bookingNotes}
+                onChangeNotes={sheet.setBookingNotes}
+                contactName={sheet.pickupContactName}
+                onChangeContactName={sheet.setPickupContactName}
+                contactPhone={sheet.pickupContactPhone}
+                onChangeContactPhone={sheet.setPickupContactPhone}
+              />
+
               <View style={styles.ctaContainer}>
                 <AppButton
                   title={sheet.ctaTitle}
@@ -488,6 +514,13 @@ const RideBookingContent: React.FC<RideBookingModalProps> = ({
         initialCoords={pinInitialCoords}
         onConfirm={sheet.handlePointSelected}
         onClose={() => sheet.setPinModalVisible(false)}
+      />
+
+      <CancelBookingModal
+        visible={sheet.cancelModalVisible}
+        bookingId={sheet.activeBooking?.bookingId ?? null}
+        onClose={() => sheet.setCancelModalVisible(false)}
+        onCancelled={sheet.handleBookingCancelled}
       />
     </>
   );

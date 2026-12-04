@@ -1,12 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, apiRequest } from '../services/api';
+import { BookingService } from '../services/booking.service';
 import { CustomerService } from '../services/customer.service';
 import { LocationService } from '../services/location.service';
 import { MAX_QUOTE_STOPS, QuotesService } from '../services/quotes.service';
+import type {
+  BookingDetail,
+  CancelBookingResult,
+  CreateBookingInput,
+} from '../types/booking.types';
 import type { SavedPlace } from '../types/customer.types';
 import type {
   CabCategory,
@@ -17,6 +23,7 @@ import type {
   TripMode,
 } from '../types/location.types';
 import type { OutstationTripType } from '../types/quotes.types';
+import { useBookingStatusPolling } from './useBookingStatusPolling';
 import { useFareQuotes } from './useFareQuotes';
 import { useRouteEstimate } from './useRouteEstimate';
 
@@ -128,10 +135,24 @@ export function useRideBookingSheet({
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('WALLET');
   const [bookingStep, setBookingStep] = useState<BookingStep>('SELECT');
+  const [bookingNotes, setBookingNotes] = useState('');
+  const [pickupContactName, setPickupContactName] = useState('');
+  const [pickupContactPhone, setPickupContactPhone] = useState('');
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [createdBooking, setCreatedBooking] = useState<BookingDetail | null>(null);
+  const [cancelModalVisible, setCancelModalVisible] = useState(false);
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
   const [activeOffers, setActiveOffers] = useState<RideCoupon[]>([]);
   const [selectedCoupon, setSelectedCoupon] = useState<RideCoupon | null>(null);
   const [manualCouponCode, setManualCouponCode] = useState<string | null>(null);
   const [fareSheetVisible, setFareSheetVisible] = useState(false);
+
+  const {
+    booking: activeBooking,
+    pickupOtp,
+    refreshBooking,
+    setBooking: setActiveBooking,
+  } = useBookingStatusPolling(createdBooking, visible && bookingStep === 'CONFIRMED');
 
   const { routeEstimate, routeLoading, routeError } = useRouteEstimate({
     enabled: visible,
@@ -622,24 +643,168 @@ export function useRideBookingSheet({
   };
 
   const startBooking = async () => {
+    if (!isAuthenticated) {
+      onClose();
+      router.push('/(auth)/login');
+      return;
+    }
+
     if (!selectedQuote || isSelectedQuoteExpired) {
       await refreshSelectedQuote();
       return;
     }
+
+    setBookingError(null);
+    const paymentMethod = QuotesService.toPaymentPreference(paymentMode);
+    const isScheduled = Boolean(selectedQuote.scheduledFor);
+    const trimmedNotes = bookingNotes.trim();
+    const trimmedContactName = pickupContactName.trim();
+    const trimmedContactPhone = pickupContactPhone.trim();
+
+    const payload: CreateBookingInput = {
+      quoteId: selectedQuote.quoteId,
+      paymentMethod,
+      rideType: isScheduled ? 'SCHEDULED' : 'INSTANT',
+      ...(selectedQuote.scheduledFor
+        ? { scheduledFor: selectedQuote.scheduledFor }
+        : {}),
+      ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+      ...(pickupPoint
+        ? {
+            pickup: {
+              ...QuotesService.toQuotePoint(pickupPoint),
+              ...(trimmedContactName ? { contactName: trimmedContactName } : {}),
+              ...(trimmedContactPhone ? { contactPhone: trimmedContactPhone } : {}),
+            },
+          }
+        : {}),
+      ...(tripMode !== 'RENTAL' && dropPoint
+        ? { drop: QuotesService.toQuotePoint(dropPoint) }
+        : {}),
+      categoryId: selectedQuote.categoryId,
+      tripKind: selectedQuote.tripKind,
+      ...(tripMode === 'CITY' && stops.length > 0
+        ? { stops: stops.map((s) => QuotesService.toQuotePoint(s)) }
+        : {}),
+    };
+
+    const signature = JSON.stringify({
+      quoteId: payload.quoteId,
+      paymentMethod: payload.paymentMethod,
+      rideType: payload.rideType,
+      scheduledFor: payload.scheduledFor ?? null,
+      notes: payload.notes ?? null,
+      contactName: trimmedContactName || null,
+      contactPhone: trimmedContactPhone || null,
+    });
+
+    if (idempotencyRef.current?.signature !== signature) {
+      idempotencyRef.current = {
+        signature,
+        key: BookingService.generateIdempotencyKey(),
+      };
+    }
+
     setBookingStep('CONFIRMING');
-    setTimeout(() => {
+    try {
+      const booking = await BookingService.createBooking(
+        payload,
+        idempotencyRef.current.key,
+      );
+      idempotencyRef.current = null;
+      setCreatedBooking({ ...booking, driver: null });
       setBookingStep('CONFIRMED');
-    }, 1800);
+      // Fetch full view (includes driver if already assigned)
+      BookingService.getBooking(booking.bookingId)
+        .then((full) => {
+          setCreatedBooking(full);
+          setActiveBooking(full);
+        })
+        .catch(() => {
+          // initial bookingView is already rendered
+        });
+    } catch (err) {
+      setBookingStep('SELECT');
+      const parsed = BookingService.parseError(err);
+      setBookingError(parsed.message);
+
+      if (parsed.isUnpaidBalance) {
+        Alert.alert('Pending Ride Dues', parsed.message, [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Pay Dues',
+            onPress: () => {
+              onClose();
+              router.push('/(app)/wallet');
+            },
+          },
+        ]);
+      } else if (parsed.isRestricted) {
+        Alert.alert('Booking Restricted', parsed.message, [
+          { text: 'OK', style: 'cancel' },
+          {
+            text: 'Contact Support',
+            onPress: () => {
+              onClose();
+              router.push('/(app)/support');
+            },
+          },
+        ]);
+      } else if (parsed.isQuoteProblem) {
+        await recalculateQuotes();
+        Alert.alert('Quote Updated', parsed.message);
+      } else {
+        Alert.alert('Booking Failed', parsed.message);
+      }
+    }
   };
 
   const finishBooking = () => {
+    const targetId = activeBooking?.bookingId;
     setBookingStep('SELECT');
+    setCreatedBooking(null);
+    setBookingError(null);
     onClose();
-    router.push('/(app)/rides');
+    if (targetId) {
+      router.push({
+        pathname: '/(app)/rides/[id]',
+        params: { id: targetId },
+      });
+    } else {
+      router.push('/(app)/rides');
+    }
+  };
+
+  const retryBooking = () => {
+    setCreatedBooking(null);
+    setBookingError(null);
+    setBookingStep('SELECT');
+    recalculateQuotes();
+  };
+
+  const handleBookingCancelled = (result: CancelBookingResult) => {
+    setCancelModalVisible(false);
+    if (activeBooking) {
+      const updated: BookingDetail = {
+        ...activeBooking,
+        status: result.status,
+        fee: result.fee,
+        paymentStatus:
+          result.fee && result.fee.status === 'DUE'
+            ? 'DUE'
+            : activeBooking.paymentStatus,
+      };
+      setCreatedBooking(updated);
+      setActiveBooking(updated);
+    }
+    refreshBooking();
   };
 
   const closeModal = () => {
     setBookingStep('SELECT');
+    setCreatedBooking(null);
+    setBookingError(null);
+    setCancelModalVisible(false);
     setFareSheetVisible(false);
     onClose();
   };
@@ -780,8 +945,21 @@ export function useRideBookingSheet({
     clearCoupon,
     toggleCoupon,
     bookingStep,
+    bookingNotes,
+    setBookingNotes,
+    pickupContactName,
+    setPickupContactName,
+    pickupContactPhone,
+    setPickupContactPhone,
+    bookingError,
+    activeBooking,
+    pickupOtp,
+    cancelModalVisible,
+    setCancelModalVisible,
     startBooking,
     finishBooking,
+    retryBooking,
+    handleBookingCancelled,
     closeModal,
     retryServiceability: () => {
       setReloadTick((t) => t + 1);

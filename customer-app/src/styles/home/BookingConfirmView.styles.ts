@@ -4,6 +4,7 @@ import { COLORS, RADIUS, SPACING } from '../../constants/colors';
 export const styles = StyleSheet.create({
   confirmingBox: {
     paddingVertical: 48,
+    paddingHorizontal: SPACING.lg,
     alignItems: 'center',
     gap: 12,
   },
@@ -11,10 +12,12 @@ export const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: COLORS.text,
+    textAlign: 'center',
   },
   confirmingSub: {
     fontSize: 13,
     color: COLORS.textSecondary,
+    textAlign: 'center',
   },
   confirmContainer: {
     padding: SPACING.xl,
@@ -25,6 +28,24 @@ export const styles = StyleSheet.create({
     height: 72,
     borderRadius: RADIUS.full,
     backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.md,
+  },
+  searchingIconBox: {
+    width: 72,
+    height: 72,
+    borderRadius: RADIUS.full,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: SPACING.md,
+  },
+  warnIconBox: {
+    width: 72,
+    height: 72,
+    borderRadius: RADIUS.full,
+    backgroundColor: '#FEF3C7',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: SPACING.md,
@@ -40,7 +61,35 @@ export const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
     marginTop: 4,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.md,
+  },
+  summaryCard: {
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginBottom: SPACING.md,
+    gap: 6,
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  summaryLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
+  },
+  summaryValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.text,
+    flexShrink: 1,
+    textAlign: 'right',
   },
   driverInfoCard: {
     width: '100%',
@@ -53,8 +102,10 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: SPACING.lg,
+    gap: SPACING.sm,
   },
   driverLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
@@ -94,5 +145,9 @@ export const styles = StyleSheet.create({
     color: COLORS.white,
     fontWeight: '900',
     letterSpacing: 1,
+  },
+  actionsStack: {
+    width: '100%',
+    gap: SPACING.sm,
   },
 });

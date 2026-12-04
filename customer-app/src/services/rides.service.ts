@@ -1,4 +1,10 @@
 import { apiRequest } from './api';
+import { BookingService } from './booking.service';
+import type {
+  CancelBookingInput,
+  CancelBookingResult,
+  CancelPreview,
+} from '../types/booking.types';
 import type {
   RatingView,
   RideDetails,
@@ -48,27 +54,36 @@ export const RidesService = {
   },
 
   /** Get the pickup OTP for an ongoing ride */
-  async getPickupOtp(rideId: string): Promise<{ otp: string }> {
-    return apiRequest<{ otp: string }>(`rides/${rideId}/pickup-otp`);
+  async getPickupOtp(
+    rideId: string,
+  ): Promise<{ pickupOtp: string; expiresAt: string; attemptsRemaining: number }> {
+    return apiRequest<{ pickupOtp: string; expiresAt: string; attemptsRemaining: number }>(
+      `rides/${rideId}/pickup-otp`,
+    );
   },
 
   /** Resend pickup OTP SMS to the customer */
-  async resendPickupOtp(rideId: string): Promise<{ sent: boolean }> {
-    return apiRequest<{ sent: boolean }>(`rides/${rideId}/otp/resend`, {
-      method: 'POST',
-    });
+  async resendPickupOtp(
+    rideId: string,
+  ): Promise<{ pickupOtp?: string; expiresAt?: string; sent?: boolean }> {
+    return apiRequest<{ pickupOtp?: string; expiresAt?: string; sent?: boolean }>(
+      `rides/${rideId}/otp/resend`,
+      {
+        method: 'POST',
+      },
+    );
   },
 
   /** Get preview of cancellation fee/policy before cancelling */
-  async getCancelPreview(bookingId: string): Promise<{ feePaise: number; reasonRequired: boolean }> {
-    return apiRequest<{ feePaise: number; reasonRequired: boolean }>(`bookings/${bookingId}/cancel-preview`);
+  async getCancelPreview(bookingId: string): Promise<CancelPreview> {
+    return BookingService.getCancelPreview(bookingId);
   },
 
   /** Cancel a booking / ride */
-  async cancelBooking(bookingId: string, reason?: string): Promise<{ cancelled: boolean }> {
-    return apiRequest<{ cancelled: boolean }>(`bookings/${bookingId}/cancel`, {
-      method: 'POST',
-      body: { reason },
-    });
+  async cancelBooking(
+    bookingId: string,
+    input: CancelBookingInput,
+  ): Promise<CancelBookingResult> {
+    return BookingService.cancelBooking(bookingId, input);
   },
 };

@@ -1,11 +1,10 @@
+import type { BookingStatus } from './booking.types';
+
 export type RideStatus =
-  | 'REQUESTED'
+  | BookingStatus
   | 'ACCEPTED'
   | 'ARRIVING'
-  | 'ARRIVED'
-  | 'IN_PROGRESS'
-  | 'COMPLETED'
-  | 'CANCELLED';
+  | 'ARRIVED';
 
 export type Coordinates = {
   lat: number;
